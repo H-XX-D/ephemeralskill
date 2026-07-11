@@ -15,7 +15,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "test": "vitest run",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "check:fixed-point": "shasum -a 256 -c .fixed-point.sha"
   },
   "license": "MIT",
   "devDependencies": {

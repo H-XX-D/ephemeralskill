@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { UsageError } from './errors.js'
 
 export interface ProjectPaths {
   root: string
@@ -31,7 +32,7 @@ export function findRepoRoot(cwd: string): string {
     if (existsSync(join(dir, '.git'))) return dir
     const parent = dirname(dir)
     if (parent === dir) {
-      throw new Error(`not inside a git repository: ${cwd}`)
+      throw new UsageError(`not inside a git repository: ${cwd}`)
     }
     dir = parent
   }

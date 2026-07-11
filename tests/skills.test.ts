@@ -29,6 +29,16 @@ describe('skill frontmatter', () => {
     )
   })
 
+  it('roundtrips values that must be quoted to survive the frontmatter line format', () => {
+    const awkward = ['a\nb', '"starts with a quote', 'ends with space ', 'has: colon', '---', '']
+    for (const value of awkward) {
+      const parsed = parseSkill(serializeSkill({ name: 'n', description: value, body: 'b' }))
+      expect(parsed.description).toBe(value)
+    }
+    const parsedName = parseSkill(serializeSkill({ name: 'multi\nline', description: 'd', body: '' }))
+    expect(parsedName.name).toBe('multi\nline')
+  })
+
   it('rejects a document without a name', () => {
     expect(() => parseSkill('---\ndescription: x\n---\nbody')).toThrow(/name/)
   })

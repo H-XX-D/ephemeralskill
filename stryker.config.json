@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vitest.stryker.config.ts"
+  },
+  "mutate": [
+    "src/manifest.ts",
+    "src/registry.ts",
+    "src/skills.ts",
+    "src/hooks.ts",
+    "src/analyze.ts",
+    "src/plans.ts"
+  ],
+  "reporters": ["clear-text", "progress"],
+  "concurrency": 4,
+  "timeoutMS": 20000,
+  "tempDirName": ".stryker-tmp"
+}

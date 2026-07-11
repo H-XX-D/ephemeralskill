@@ -44,6 +44,21 @@ describe('analyzeRepo', () => {
     expect(ev.generatedDirs).toContain(join('src', 'generated'))
   })
 
+  it('detects yaml workflows, changesets, yarn, and tracks evidence files', () => {
+    const root = tmp()
+    writeJson(join(root, 'package.json'), { name: 'y', scripts: { build: 'rollup -c' } })
+    writeText(join(root, 'yarn.lock'), '')
+    writeText(join(root, '.github', 'workflows', 'ci.yaml'), '')
+    mkdirSync(join(root, '.changeset'), { recursive: true })
+    const ev = analyzeRepo(root)
+    expect(ev.packageManager).toBe('yarn')
+    expect(ev.ciWorkflows).toContain(join('.github', 'workflows', 'ci.yaml'))
+    expect(ev.releaseSignals).toContain('.changeset')
+    expect(ev.files).toContain('package.json')
+    expect(ev.files).toContain('yarn.lock')
+    expect(analyzeRepo(tmp()).files).toEqual([])
+  })
+
   it('produces empty evidence for an empty repo', () => {
     const ev = analyzeRepo(tmp())
     expect(ev.packageManager).toBeUndefined()
@@ -85,6 +100,34 @@ describe('proposeSet', () => {
     expect(guard?.hook?.event).toBe('pre-tool')
     expect(guard?.hook?.enabled).toBe(false)
     expect(guard?.hook?.command).toContain('src/generated')
+  })
+
+  it('synthesizes commands with the detected package manager', () => {
+    const yarnRepo = tmp()
+    writeJson(join(yarnRepo, 'package.json'), { name: 'y', scripts: { build: 'rollup -c', test: 'jest' } })
+    writeText(join(yarnRepo, 'yarn.lock'), '')
+    const yarnProps = proposeSet(analyzeRepo(yarnRepo), 'y')
+    expect(yarnProps.find((p) => p.name === 'y-build-and-run')?.body).toContain('yarn build')
+    expect(yarnProps.find((p) => p.name === 'completion-gate')?.hook?.command).toBe('yarn test')
+
+    const bareRepo = tmp()
+    writeJson(join(bareRepo, 'package.json'), { name: 'b', scripts: { build: 'make', test: 'make test' } })
+    const bareProps = proposeSet(analyzeRepo(bareRepo), 'b')
+    expect(bareProps.find((p) => p.name === 'b-build-and-run')?.body).toContain('npm run build')
+    expect(bareProps.find((p) => p.name === 'b-build-and-run')?.body).toContain('unknown')
+  })
+
+  it('describes release and migration workflows from their evidence', () => {
+    const root = tmp()
+    writeText(join(root, 'CHANGELOG.md'), '')
+    mkdirSync(join(root, 'db', 'migrations'), { recursive: true })
+    const props = proposeSet(analyzeRepo(root), 'acme')
+    const release = props.find((p) => p.name === 'acme-release-process')
+    expect(release?.body).toContain('CHANGELOG.md')
+    expect(release?.description).toContain('release')
+    const migrations = props.find((p) => p.name === 'acme-database-migrations')
+    expect(migrations?.body).toContain(join('db', 'migrations'))
+    expect(migrations?.body).toContain('Never edit an already-applied migration.')
   })
 
   it('proposes nothing for an empty repo', () => {

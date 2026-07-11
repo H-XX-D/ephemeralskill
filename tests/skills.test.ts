@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readText } from '../src/fsx.js'
+import { readText, writeText } from '../src/fsx.js'
 import { loadManifest } from '../src/manifest.js'
 import { parseSkill, serializeSkill, writeCanonicalSkill, listCanonicalSkills } from '../src/skills.js'
 import { projectPaths } from '../src/paths.js'
@@ -46,6 +46,26 @@ describe('canonical skill storage', () => {
     const p = join(projectPaths(root).skillsDir, 'acme-build', 'SKILL.md')
     expect(readText(p)).toContain('name: acme-build')
     expect(verifyEntry(root, m, join('.esk', 'skills', 'acme-build', 'SKILL.md'))).toBe('ok')
+  })
+
+  it('refuses to overwrite an unmanaged canonical file', () => {
+    const root = tmp()
+    const m = empty()
+    const rel = join('.esk', 'skills', 'mine', 'SKILL.md')
+    writeText(join(root, rel), 'user authored')
+    expect(() => writeCanonicalSkill(root, m, { name: 'mine', description: 'd', body: '' })).toThrow(/unmanaged/)
+    expect(readText(join(root, rel))).toBe('user authored')
+  })
+
+  it('refuses to overwrite a hand-modified managed canonical without force', () => {
+    const root = tmp()
+    const m = empty()
+    writeCanonicalSkill(root, m, { name: 'mine', description: 'd', body: 'v1' })
+    const rel = join('.esk', 'skills', 'mine', 'SKILL.md')
+    writeText(join(root, rel), 'hand edit')
+    expect(() => writeCanonicalSkill(root, m, { name: 'mine', description: 'd', body: 'v2' })).toThrow(/modified/)
+    writeCanonicalSkill(root, m, { name: 'mine', description: 'd', body: 'v2' }, { force: true })
+    expect(readText(join(root, rel))).toContain('v2')
   })
 
   it('lists written canonical skills by name', () => {

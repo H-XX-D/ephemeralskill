@@ -1,6 +1,7 @@
 import { join } from 'node:path'
-import { listDirs, writeText } from './fsx.js'
-import { recordEntry, type Manifest } from './manifest.js'
+import { CollisionError, ModifiedError } from './errors.js'
+import { exists, listDirs, writeText } from './fsx.js'
+import { recordEntry, verifyEntry, type Manifest } from './manifest.js'
 import { projectPaths } from './paths.js'
 
 export interface Skill {
@@ -44,9 +45,22 @@ export function canonicalSkillRelPath(name: string): string {
   return join('.esk', 'skills', name, 'SKILL.md')
 }
 
-export function writeCanonicalSkill(root: string, manifest: Manifest, skill: Skill): string {
+export function writeCanonicalSkill(
+  root: string,
+  manifest: Manifest,
+  skill: Skill,
+  opts?: { force?: boolean }
+): string {
   const rel = canonicalSkillRelPath(skill.name)
-  writeText(join(root, rel), serializeSkill(skill))
+  const abs = join(root, rel)
+  const state = verifyEntry(root, manifest, rel)
+  if (exists(abs) && state === 'unmanaged') {
+    throw new CollisionError(`refusing to overwrite unmanaged canonical skill: ${rel}`)
+  }
+  if (state === 'modified' && !opts?.force) {
+    throw new ModifiedError(`canonical skill was modified by hand, use force to overwrite: ${rel}`)
+  }
+  writeText(abs, serializeSkill(skill))
   recordEntry(manifest, root, rel, 'canonical', skill.name)
   return rel
 }

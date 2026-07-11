@@ -84,7 +84,7 @@ describe('persistence', () => {
     const root = tmp()
     const entryArb = fc.record({
       path: fc.stringMatching(/^[a-z]{1,8}\/[a-z]{1,8}\.md$/),
-      sha256: fc.hexaString({ minLength: 64, maxLength: 64 }),
+      sha256: fc.stringMatching(/^[0-9a-f]{64}$/),
       role: fc.constantFrom('canonical' as const, 'projection' as const, 'global' as const),
       name: fc.stringMatching(/^[a-z-]{1,12}$/)
     })

@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync
 } from 'node:fs'
 import { dirname } from 'node:path'
@@ -44,6 +45,14 @@ export function readJsonOr<T>(path: string, fallback: T): T {
 
 export function writeJson(path: string, value: unknown): void {
   writeText(path, JSON.stringify(value, null, 2) + '\n')
+}
+
+export function realpathIfExists(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
 }
 
 export function listDirs(path: string): string[] {

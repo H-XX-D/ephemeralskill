@@ -1,9 +1,14 @@
 import { join, sep } from 'node:path'
 import { adapters } from '../agents/index.js'
 import { BlockedError } from '../errors.js'
+import { realpathIfExists } from '../fsx.js'
 import { loadHooks } from '../hooks.js'
 import { globalPaths } from '../paths.js'
 import { attach, detachRepo, loadRegistry, saveRegistry } from '../registry.js'
+
+function spellings(path: string): string[] {
+  return [...new Set([path, realpathIfExists(path)])]
+}
 
 export interface SanitizeResult {
   detached: number
@@ -18,8 +23,9 @@ export function sanitizeCmd(
 ): SanitizeResult {
   const gp = globalPaths(env)
   const registry = loadRegistry(gp.registryJson)
+  const from = spellings(opts.from)
   const before = registry.entries.length
-  detachRepo(registry, opts.from)
+  for (const spelling of from) detachRepo(registry, spelling)
   const detached = before - registry.entries.length
 
   let attached = 0
@@ -40,8 +46,8 @@ export function sanitizeCmd(
     attached++
   }
 
-  const leaks = registry.entries.filter(
-    (e) => e.repo === opts.from || e.path === opts.from || e.path.startsWith(opts.from + sep)
+  const leaks = registry.entries.filter((e) =>
+    from.some((spelling) => e.repo === spelling || e.path === spelling || e.path.startsWith(spelling + sep))
   )
   if (leaks.length > 0) {
     throw new BlockedError(

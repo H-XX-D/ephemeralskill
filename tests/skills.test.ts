@@ -1,0 +1,59 @@
+import { describe, it, expect } from 'vitest'
+import fc from 'fast-check'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { readText } from '../src/fsx.js'
+import { loadManifest } from '../src/manifest.js'
+import { parseSkill, serializeSkill, writeCanonicalSkill, listCanonicalSkills } from '../src/skills.js'
+import { projectPaths } from '../src/paths.js'
+import { verifyEntry, type Manifest } from '../src/manifest.js'
+
+const tmp = () => mkdtempSync(join(tmpdir(), 'esk-skills-'))
+const empty = (): Manifest => ({ version: 1, entries: [] })
+
+describe('skill frontmatter', () => {
+  it('serializes name, description, and body', () => {
+    const md = serializeSkill({ name: 'acme-test-selection', description: 'Use when verifying Acme changes.', body: 'Run the smallest test first.\n' })
+    expect(md).toContain('name: acme-test-selection')
+    expect(md.startsWith('---\n')).toBe(true)
+    expect(md).toContain('Run the smallest test first.')
+  })
+
+  it('roundtrips arbitrary strings through serialize and parse', () => {
+    fc.assert(
+      fc.property(fc.string({ minLength: 1 }), fc.string(), fc.string(), (name, description, body) => {
+        const parsed = parseSkill(serializeSkill({ name, description, body }))
+        return parsed.name === name && parsed.description === description && parsed.body === body
+      })
+    )
+  })
+
+  it('rejects a document without a name', () => {
+    expect(() => parseSkill('---\ndescription: x\n---\nbody')).toThrow(/name/)
+  })
+
+  it('rejects a document without frontmatter', () => {
+    expect(() => parseSkill('just some text')).toThrow(/frontmatter/)
+  })
+})
+
+describe('canonical skill storage', () => {
+  it('writes SKILL.md under .esk/skills and records ownership', () => {
+    const root = tmp()
+    const m = empty()
+    writeCanonicalSkill(root, m, { name: 'acme-build', description: 'Use when building.', body: 'npm run build\n' })
+    const p = join(projectPaths(root).skillsDir, 'acme-build', 'SKILL.md')
+    expect(readText(p)).toContain('name: acme-build')
+    expect(verifyEntry(root, m, join('.esk', 'skills', 'acme-build', 'SKILL.md'))).toBe('ok')
+  })
+
+  it('lists written canonical skills by name', () => {
+    const root = tmp()
+    const m = empty()
+    writeCanonicalSkill(root, m, { name: 'b-skill', description: 'd', body: '' })
+    writeCanonicalSkill(root, m, { name: 'a-skill', description: 'd', body: '' })
+    expect(listCanonicalSkills(root)).toEqual(['a-skill', 'b-skill'])
+    expect(loadManifest(join(root, 'nope.json')).entries).toEqual([])
+  })
+})
